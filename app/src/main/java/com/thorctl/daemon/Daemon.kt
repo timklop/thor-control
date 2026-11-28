@@ -509,7 +509,7 @@ internal class Daemon : InputWatcher.Listener {
 
     companion object {
         const val MODULE_DIR = "/data/adb/modules/thorctl"
-        val STOPPED_SERVICES = listOf("cameraserver", "wifidisplayhalservice")
+        val STOPPED_SERVICES = listOf("wifidisplayhalservice")
     }
 
     private fun sanitize(p: FanProfile): FanProfile? {

@@ -10,7 +10,7 @@ MODE=${1:-apply}
 
 LAUNCHER3=com.android.launcher3 # Trebuchet: only the gesture-nav / recents provider here
 SE=com.android.se               # Disabled by v1.7 builds; Android 17 restarts it anyway, so undone
-SERVICES="cameraserver wifidisplayhalservice" # no cameras; Wi-Fi Display (Miracast) casting
+SERVICES="wifidisplayhalservice" # Wi-Fi Display (Miracast) casting; cameraserver: see GameMode
 
 disabled() { pm list packages -d 2>/dev/null | grep -qx "package:$1"; }
 

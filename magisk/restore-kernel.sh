@@ -2,6 +2,7 @@
 # Hand the kernel back its defaults whenever thorctld is not running:
 #  - fan trip points (saved by thorctld on first start each boot)
 #  - CPU/GPU floors raised by game mode (saved before game mode writes them)
+#  - the camera service, which game mode stops
 F=/dev/thorctl/trips.orig
 if [ -f "$F" ]; then
   while read -r path value; do
@@ -16,3 +17,5 @@ if [ -f "$G" ]; then
   done < "$G"
   rm -f "$G"
 fi
+
+[ "$(getprop init.svc.cameraserver)" = stopped ] && start cameraserver

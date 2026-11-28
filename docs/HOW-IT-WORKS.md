@@ -30,7 +30,8 @@ What the module changes to leave more RAM for games (measured on the Thor, 8 GB)
 | No file pinning | `overlay/` → static RRO in `/product/overlay` (`config_defaultPinnerServiceFiles` empty, home/WebView pin bytes 0) | PinnerService kept ~320 MB mlocked (framework/services jars, SystemUI, surfaceflinger, Cocoon's APK, WebView). Now reclaimable; what's in use stays cached. |
 | Trebuchet disabled | `system-tweaks.sh` | ~65 MB; it only provided gesture navigation and recents here. Re-enabled automatically if no other launcher is installed. |
 | No navigation bar | `system.prop` (`qemu.hw.mainkeys=1`) | Needed once Trebuchet is gone (its swipe gestures handled home/recents). |
-| Unused services stopped | `system-tweaks.sh`, kept stopped by thorctld | `cameraserver` (no cameras) and the Wi-Fi Display / Miracast HAL. ~15 MB. (`com.android.se` is left alone: Android restarts it even when disabled.) |
+| Unused services stopped | `system-tweaks.sh`, kept stopped by thorctld | The Wi-Fi Display / Miracast HAL. (`com.android.se` is left alone: Android restarts it even when disabled.) |
+| Camera service stopped while gaming | `GameMode` | `cameraserver` is stopped only while game mode is on. It runs otherwise, because apps that ask for the camera count (YouTube at startup) hang while the service is missing. |
 | zstd swap | `system-tweaks.sh` | zram recompressed with zstd instead of lzo-rle: more fits in the 4 GB swap. |
 | Bottom screen off while gaming | `GameMode` | The launcher on the bottom screen stops drawing and releases graphics memory (Cocoon: 30–120 MB depending on what it shows). |
 

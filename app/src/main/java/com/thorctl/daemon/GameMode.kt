@@ -21,6 +21,9 @@ import java.io.File
  *    launcher showing there stops drawing and releases its graphics memory (~120 MB for Cocoon).
  *    Skipped when the game itself shows something on the bottom screen; turning it back on (AYN
  *    tap) keeps it on for the rest of that game.
+ *  - Camera service: stopped while game mode is on and started again when it goes off. It has to
+ *    run the rest of the time: apps that ask how many cameras there are (YouTube does while
+ *    starting) wait forever for a missing service instead of being told "none".
  *
  * Thermal mitigation still caps CPU/GPU on top of the floors written here (the kernel resolves
  * min > max in favour of max), so this can't cook the chip.
@@ -85,6 +88,7 @@ internal class GameMode(
         options = opts
         enabled = onFlag.exists()
         if (!enabled) restoreSaved()
+        syncServices()
         logi("game mode: cpu knobs=${cpuKnobs.size} gpu knobs=${gpuKnobs.size} enabled=$enabled")
     }
 
@@ -104,6 +108,7 @@ internal class GameMode(
             freedMb = 0
             keepBottomOn = false
         }
+        syncServices()
         logi("game mode ${if (on) "on" else "off"}")
     }
 
@@ -123,6 +128,8 @@ internal class GameMode(
     fun tick(interactive: Boolean) {
         this.interactive = interactive
         if (!enabled) return
+        // A zygote restart (soft reboot) starts the services again.
+        syncServices()
         val before = state()
         val running = try {
             SystemServices.runningApps()
@@ -153,6 +160,20 @@ internal class GameMode(
         if (want && !boosted) apply() else if (!want && boosted) release() else if (boosted) reassert()
         val bottomChanged = updateBottom(running)
         if (state() != before || bottomChanged) onChanged()
+    }
+
+    // ---- Services -------------------------------------------------------------------------
+
+    /** Stops [GAME_STOPPED_SERVICES] while game mode is on, starts them while it is off. */
+    private fun syncServices() {
+        val from = if (enabled) "running" else "stopped"
+        val action = if (enabled) "stop" else "start"
+        for (svc in GAME_STOPPED_SERVICES) {
+            if (Sys.prop("init.svc.$svc") == from) {
+                Sys.sh("$action $svc")
+                logi("game mode: $action $svc")
+            }
+        }
     }
 
     // ---- Bottom screen --------------------------------------------------------------------
@@ -393,6 +414,7 @@ internal class GameMode(
 
     companion object {
         const val FIRST_APP_UID = 10000
+        private val GAME_STOPPED_SERVICES = listOf("cameraserver")
         private val SF_DISPLAY = Regex("""^ [├└]─ Display (\d+) """)
         private val SF_ROOT_CHILD = Regex("""^ [├└]─ """)
         private val SF_UID = Regex("""\buid=(\d+)""")
