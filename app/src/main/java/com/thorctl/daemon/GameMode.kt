@@ -12,7 +12,8 @@ import java.io.File
  *
  *  - Memory: when the game is picked, every other app is closed (user apps are force-stopped,
  *    system apps lose their background processes) and memory is compacted. While it runs,
- *    cached background processes are cleared every ~10 s so nothing piles up again.
+ *    cached background processes are cleared every ~10 s so nothing piles up again. VPN apps are
+ *    left alone: force-stopping one takes the tunnel down.
  *  - CPU: every cluster held at its top frequency. Core parking (core_ctl) is left alone: the
  *    vendor perf HAL saves and rewrites it on its own schedule, so values written there leak.
  *  - GPU: held at its top power level.
@@ -271,10 +272,12 @@ internal class GameMode(
     /** Clears background processes that came back (or were opened and left) while playing. */
     private fun trimCached(running: List<SystemServices.AppProcess>) {
         val g = game ?: return
-        val pkgs = running
+        var pkgs = running
             .filter { it.uid >= FIRST_APP_UID && it.importance >= RunningAppProcessInfo.IMPORTANCE_CACHED && g !in it.pkgs }
             .flatMap { it.pkgs }
             .toSet() - ALWAYS_KEEP - Proto.PACKAGE - g
+        if (pkgs.isEmpty()) return
+        pkgs = pkgs - vpnApps()
         if (pkgs.isEmpty()) return
         for (p in pkgs) {
             try {
@@ -289,6 +292,7 @@ internal class GameMode(
         val keep = HashSet(ALWAYS_KEEP)
         keep += game
         keep += Proto.PACKAGE
+        keep += vpnApps()
         for (d in intArrayOf(displays.topId, displays.bottomId)) {
             if (d < 0) continue
             try {
@@ -301,6 +305,12 @@ internal class GameMode(
         keep.removeAll { it.isBlank() || it == "null" }
         return keep
     }
+
+    /** Every installed app that provides a VPN. */
+    private fun vpnApps(): Set<String> =
+        Sys.sh("cmd package query-services --brief -a android.net.VpnService")
+            ?.lineSequence()?.map { it.trim() }?.filter { '/' in it }?.map { it.substringBefore('/') }?.toSet()
+            ?: emptySet()
 
     private fun memAvailableMb(): Int =
         Sys.read("/proc/meminfo")?.lineSequence()?.firstOrNull { it.startsWith("MemAvailable:") }
